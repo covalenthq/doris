@@ -53,7 +53,7 @@ CONF_mInt64(idempotent_request_replay_delay_range_ms, "5000");
 // exclude some request that are meaningless to replay, comma separated list. e.g. GetTabletStatsRequest,GetVersionRequest
 CONF_mString(idempotent_request_replay_exclusion, "GetTabletStatsRequest,GetVersionRequest");
 
-CONF_Int64(fdb_txn_timeout_ms, "10000");
+CONF_mInt64(fdb_txn_timeout_ms, "10000"); // curl28fix: runtime-mutable so a stuck oversized-tablet recycle can be drained via a temporary bump, then reverted
 CONF_Int64(brpc_max_body_size, "3147483648");
 CONF_Int64(brpc_socket_max_unwritten_bytes, "1073741824");
 
