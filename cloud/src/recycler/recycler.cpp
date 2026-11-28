@@ -5043,6 +5043,22 @@ int InstanceRecycler::recycle_tablet(int64_t tablet_id, RecyclerMetricsContext& 
 
     // get restore job rowset in tablet
     std::vector<std::pair<std::string, doris::RowsetMetaCloudPB>> restore_job_rs_metas;
+    // recyclefix: the per-rowset loop above uses its own short-lived txns
+    // (decrement_packed_file_ref_counts takes no txn), leaving THIS `txn` open but idle for
+    // the whole loop -- minutes on a dropped tablet with tens of thousands of rowsets. By the
+    // time we reach the restore-job scan, `txn`'s read version is stale, so the scan fails
+    // with Timeout (default) / TxnTooOld (raised fdb_txn_timeout_ms) and the whole tablet --
+    // and its dropped index -- can never be recycled. Refresh `txn` to a fresh read version
+    // first: `txn` is read-only up to here (no buffered writes lost) and the restore-job scan
+    // reads a disjoint key range with no consistency dependency on the rowset scan above
+    // (dropped tablet, no concurrent writers), so this is safe. Works at the default 10s.
+    txn.reset();
+    if (txn_kv_->create_txn(&txn) != TxnErrorCode::TXN_OK) {
+        LOG_WARNING("failed to refresh txn before restore job rowset scan")
+                .tag("tablet id", tablet_id)
+                .tag("instance id", instance_id_);
+        return -1;
+    }
     scan_restore_job_rowset(txn.get(), instance_id_, tablet_id, code, msg, &restore_job_rs_metas);
     if (code != MetaServiceCode::OK) {
         LOG_WARNING("scan restore job rowsets failed when recycle tablet")
