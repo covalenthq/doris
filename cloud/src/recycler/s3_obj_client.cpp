@@ -197,7 +197,7 @@ private:
     bool has_more_ {true};
 };
 
-static constexpr size_t MaxDeleteBatch = 1000;
+static constexpr size_t MaxDeleteBatch = 250; // curl28fix: smaller batches finish within timeout
 
 S3ObjClient::~S3ObjClient() = default;
 
